@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Glaucoma Log</title>
+  <style>
+    :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body { margin: 0; background: #f6f6f6; color: #111; }
+    header { position: sticky; top: 0; background: #fff; padding: 14px 16px; border-bottom: 1px solid #e6e6e6; }
+    h1 { margin: 0; font-size: 18px; }
+    main { padding: 12px 12px 80px; max-width: 900px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #e6e6e6; border-radius: 14px; padding: 12px; margin: 10px 0; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display:block; font-size: 12px; color:#555; margin-bottom: 6px; }
+    input, textarea, select, button { width:100%; box-sizing:border-box; padding: 10px 10px; border-radius: 12px; border: 1px solid #d8d8d8; background:#fff; font-size: 14px; }
+    textarea { min-height: 70px; resize: vertical; }
+    button { cursor: pointer; border: 1px solid #111; }
+    .btn { background:#111; color:#fff; }
+    .btn2 { background:#fff; color:#111; }
+    .list { display:flex; flex-direction:column; gap:8px; }
+    .item { padding:10px; border:1px solid #e6e6e6; border-radius:12px; background:#fafafa; }
+    .item b { font-size: 14px; }
+    .muted { color:#666; font-size: 12px; }
+    canvas { width: 100%; height: 240px; border:1px solid #e6e6e6; border-radius: 14px; background:#fff; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; }
+    .actions > * { flex: 1; min-width: 140px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>青光眼追蹤（本機版 PWA）</h1>
+</header>
+
+<main>
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:16px;">新增紀錄</h2>
+
+    <div class="row">
+      <div>
+        <label>日期</label>
+        <input id="date" type="date" />
+      </div>
+      <div>
+        <label>下次回診日期（可選）</label>
+        <input id="nextVisit" type="date" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>眼壓 OD（右眼, mmHg）</label>
+        <input id="iopOD" type="number" step="0.1" placeholder="例如 18" />
+      </div>
+      <div>
+        <label>眼壓 OS（左眼, mmHg）</label>
+        <input id="iopOS" type="number" step="0.1" placeholder="例如 20" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>RNFL OD（右眼, μm）</label>
+        <input id="rnflOD" type="number" step="1" placeholder="例如 83" />
+      </div>
+      <div>
+        <label>RNFL OS（左眼, μm）</label>
+        <input id="rnflOS" type="number" step="1" placeholder="例如 81" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>MD OD（右眼, dB）</label>
+        <input id="mdOD" type="number" step="0.1" placeholder="例如 -1.2" />
+      </div>
+      <div>
+        <label>MD OS（左眼, dB）</label>
+        <input id="mdOS" type="number" step="0.1" placeholder="例如 -0.6" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>過去用藥</label>
+        <select id="pastMed">
+          <option value="">無</option>
+          <option value="大塚美特朗">大塚美特朗</option>
+        </select>
+      </div>
+      <div>
+        <label>本次處方籤</label>
+        <select id="rxMed">
+          <option value="">無</option>
+          <option value="大塚美特朗">大塚美特朗</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <label>備註 / 特殊檢查（視野、OCT、用藥變更等）</label>
+      <textarea id="note" placeholder="例如：HVF WNL、FP高、改用藥、散瞳檢查…"></textarea>
+    </div>
+
+    <div class="actions" style="margin-top:10px;">
+      <button class="btn" id="addBtn">儲存紀錄</button>
+      <button class="btn2" id="addCalendarBtn" title="將下次回診加入行事曆">加入行事曆（下次回診）</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:16px;">折線圖</h2>
+
+    <div class="row">
+      <div>
+        <label>圖表選擇</label>
+        <select id="chartType">
+          <option value="iop">眼壓（mmHg）</option>
+          <option value="rnfl">RNFL（μm）</option>
+          <option value="iop_rnfl">眼壓 + RNFL</option>
+          <option value="md">MD（dB）</option>
+        </select>
+      </div>
+      <div>
+        <label>顯示</label>
+        <select id="eyeMode">
+          <option value="both">OD + OS</option>
+          <option value="od">只看 OD</option>
+          <option value="os">只看 OS</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="targetWrap" style="margin-top:10px;">
+      <label>Target pressure（mmHg，紅色虛線）</label>
+      <input id="targetIOP" type="number" step="0.1" value="19" />
+      <div class="muted" style="margin-top:6px;">可依醫師給你的目標眼壓調整，例如 19。</div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <canvas id="chart" width="900" height="320"></canvas>
+      <div class="muted" style="margin-top:6px;">
+        * 這是「本機」資料（localStorage）。建議定期匯出備份。
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:16px;">紀錄列表</h2>
+
+    <div class="actions" style="margin-bottom:10px;">
+      <button class="btn2" id="exportBtn">匯出 JSON</button>
+
+      <label style="flex:1;min-width:200px;">
+        <span class="muted">匯入 JSON（覆蓋本機資料）</span>
+        <input id="importFile" type="file" accept="application/json" />
+      </label>
+
+      <button class="btn2" id="clearBtn">清空全部</button>
+    </div>
+
+    <div id="list" class="list"></div>
+  </div>
+</main>
+
+<script>
+  // ---- PWA: register service worker
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  }
+
+  const KEY = "glaucoma_log_v4"; // 換 KEY 避免舊版混淆（你想保留舊資料就改回 v3/v2）
+
+  // ---- helpers
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
+  }
+  function save(data) {
+    localStorage.setItem(KEY, JSON.stringify(data));
+  }
+  function todayISO() {
+    const d = new Date();
+    const tz = d.getTimezoneOffset() * 60000;
+    return new Date(d - tz).toISOString().slice(0,10);
+  }
+  function num(v) {
+    if (v === "" || v == null) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  function sortByDateDesc(a,b){ return (b.date||"").localeCompare(a.date||""); }
+  function fmt(v){ return (v===undefined ? "—" : String(v)); }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---- UI refs
+  const $date = document.getElementById("date");
+  const $nextVisit = document.getElementById("nextVisit");
+  const $iopOD = document.getElementById("iopOD");
+  const $iopOS = document.getElementById("iopOS");
+  const $rnflOD = document.getElementById("rnflOD");
+  const $rnflOS = document.getElementById("rnflOS");
+  const $mdOD = document.getElementById("mdOD");
+  const $mdOS = document.getElementById("mdOS");
+  const $pastMed = document.getElementById("pastMed");
+  const $rxMed = document.getElementById("rxMed");
+  const $note = document.getElementById("note");
+
+  const $list = document.getElementById("list");
+  const $chart = document.getElementById("chart");
+  const ctx = $chart.getContext("2d");
+  const $chartType = document.getElementById("chartType");
+  const $eyeMode = document.getElementById("eyeMode");
+
+  const $targetWrap = document.getElementById("targetWrap");
+  const $targetIOP = document.getElementById("targetIOP");
+
+  $date.value = todayISO();
+
+  function enforceEyeModeForCombo(){
+    const type = $chartType.value;
+    const bothOpt = [...$eyeMode.options].find(o => o.value === "both");
+    if (bothOpt) bothOpt.disabled = (type === "iop_rnfl");
+    if (type === "iop_rnfl" && $eyeMode.value === "both") $eyeMode.value = "od";
+  }
+
+  // ---- list
+  function renderList() {
+    const data = load().slice().sort(sortByDateDesc);
+    $list.innerHTML = "";
+    if (data.length === 0) {
+      $list.innerHTML = `<div class="muted">尚無紀錄。先新增一筆吧。</div>`;
+      return;
+    }
+
+    for (const r of data) {
+      const item = document.createElement("div");
+      item.className = "item";
+      item.innerHTML = `
+        <b>${r.date}</b>
+        <div class="muted">
+          眼壓 OD/OS: ${fmt(r.iopOD)}/${fmt(r.iopOS)} mmHg ｜ 
+          RNFL OD/OS: ${fmt(r.rnflOD)}/${fmt(r.rnflOS)} μm ｜ 
+          MD OD/OS: ${fmt(r.mdOD)}/${fmt(r.mdOS)} dB
+        </div>
+        <div class="muted">
+          過去用藥：${escapeHtml(r.pastMed || "無")} ｜ 本次處方籤：${escapeHtml(r.rxMed || "無")}
+        </div>
+        ${r.nextVisit ? `<div class="muted">下次回診：${r.nextVisit}</div>` : ``}
+        ${r.note ? `<div style="margin-top:6px;">${escapeHtml(r.note)}</div>` : ``}
+        <div class="actions" style="margin-top:10px;">
+          <button class="btn2">刪除</button>
+        </div>
+      `;
+
+      item.querySelector("button").onclick = () => {
+        const all = load();
+        const idx = all.findIndex(x =>
+          x.date===r.date &&
+          x.note===r.note &&
+          x.iopOD===r.iopOD && x.iopOS===r.iopOS &&
+          x.rnflOD===r.rnflOD && x.rnflOS===r.rnflOS &&
+          x.mdOD===r.mdOD && x.mdOS===r.mdOS &&
+          x.pastMed===r.pastMed &&
+          x.rxMed===r.rxMed &&
+          x.nextVisit===r.nextVisit
+        );
+        if (idx >= 0) { all.splice(idx,1); save(all); renderList(); draw(); }
+      };
+
+      $list.appendChild(item);
+    }
+  }
+
+  // ---- add record
+  document.getElementById("addBtn").onclick = () => {
+    const record = {
+      date: $date.value || todayISO(),
+      nextVisit: $nextVisit.value || undefined,
+
+      iopOD: num($iopOD.value),
+      iopOS: num($iopOS.value),
+
+      rnflOD: num($rnflOD.value),
+      rnflOS: num($rnflOS.value),
+
+      mdOD: num($mdOD.value),
+      mdOS: num($mdOS.value),
+
+      pastMed: ($pastMed.value || "").trim() || undefined,
+      rxMed: ($rxMed.value || "").trim() || undefined,
+
+      note: ($note.value || "").trim() || undefined,
+    };
+
+    const all = load();
+    all.push(record);
+    save(all);
+
+    $note.value = "";
+    $iopOD.value = "";
+    $iopOS.value = "";
+    $rnflOD.value = "";
+    $rnflOS.value = "";
+    $mdOD.value = "";
+    $mdOS.value = "";
+
+    renderList();
+    draw();
+  };
+
+  // ---- export / import / clear
+  document.getElementById("exportBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify(load(), null, 2)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `glaucoma_log_${todayISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  document.getElementById("importFile").onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const text = await f.text();
+    const data = JSON.parse(text);
+    if (!Array.isArray(data)) { alert("檔案格式錯誤：需要是 JSON array"); return; }
+    save(data);
+    renderList();
+    draw();
+    e.target.value = "";
+  };
+
+  document.getElementById("clearBtn").onclick = () => {
+    if (!confirm("確定要清空全部資料？建議先匯出備份。")) return;
+    save([]);
+    renderList();
+    draw();
+  };
+
+  // ---- Add to calendar (.ics)
+  document.getElementById("addCalendarBtn").onclick = () => {
+    const d = $nextVisit.value;
+    if (!d) { alert("請先填下次回診日期"); return; }
+    const title = "青光眼回診";
+    const ics = makeICS(d, title, "回診提醒（由 PWA 產生）");
+    const blob = new Blob([ics], {type:"text/calendar"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `next_visit_${d}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  function makeICS(dateISO, title, desc) {
+    const dt = dateISO.replaceAll("-", "");
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//GlaucomaLog//PWA//ZH",
+      "BEGIN:VEVENT",
+      `UID:${crypto.randomUUID?.() || (Date.now()+"@glaucoma")}`,
+      `DTSTAMP:${dt}T000000Z`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `DTEND;VALUE=DATE:${dt}`,
+      `SUMMARY:${title}`,
+      `DESCRIPTION:${desc}`,
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+  }
+
+  function keyFor(type, which) {
+    if (type === "iop") return which === "od" ? "iopOD" : "iopOS";
+    if (type === "rnfl") return which === "od" ? "rnflOD" : "rnflOS";
+    return which === "od" ? "mdOD" : "mdOS";
+  }
+
+  function draw() {
+    enforceEyeModeForCombo();
+
+    const data = load().slice().sort((a,b)=> (a.date||"").localeCompare(b.date||""));
+    const type = $chartType.value; // iop / rnfl / iop_rnfl / md
+    const eye = $eyeMode.value;    // both/od/os
+
+    $targetWrap.style.display = (type === "iop" || type === "iop_rnfl") ? "block" : "none";
+
+    const points = data.map(r => ({x: r.date, ...r}));
+
+    ctx.clearRect(0,0,$chart.width,$chart.height);
+
+    if (points.length === 0) {
+      ctx.font = "18px system-ui";
+      ctx.fillText("尚無可畫的數據", 24, 60);
+      return;
+    }
+
+    // layout: extra right padding for RNFL right-axis labels
+    const padL = 50, padR = 90, padT = 18, padB = 120;
+
+    const W = $chart.width, H = $chart.height;
+    const x0 = padL, y0 = padT, x1 = W - padR, y1 = H - padB;
+
+    const n = points.length;
+    const xIndexToX = (idx)=> x0 + (idx/(Math.max(1,n-1)))*(x1-x0);
+
+    // --- helpers
+    function yMap(v, yMin, yMax){
+      return y1 - ((v - yMin)/(yMax-yMin))*(y1-y0);
+    }
+
+    function drawHLine(v, dash, strokeStyle, label, yMin, yMax){
+      const y = yMap(v, yMin, yMax);
+      if (y < y0 || y > y1) return;
+      ctx.save();
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "12px system-ui";
+      ctx.fillStyle = strokeStyle;
+      ctx.fillText(label, x0 + 6, y - 6);
+      ctx.restore();
+    }
+
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, h / 2, w / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    // ===== Medication timeline (yellow pill) =====
+    function buildMedState(pointsIn) {
+      let state = ""; // "" = none
+      return pointsIn.map(p => {
+        if ("rxMed" in p && p.rxMed !== undefined) state = (p.rxMed || "");
+        return {...p, _medState: state};
+      });
+    }
+    function medSegments(pointsWithState, medName) {
+      const segs = [];
+      let s = null;
+      for (let i = 0; i < pointsWithState.length; i++) {
+        const on = (pointsWithState[i]._medState === medName);
+        if (on && s === null) s = i;
+        if (!on && s !== null) { segs.push([s, i - 1]); s = null; }
+      }
+      if (s !== null) segs.push([s, pointsWithState.length - 1]);
+      return segs;
+    }
+    function drawMedBar() {
+  if (!(type === "iop" || type === "rnfl" || type === "iop_rnfl")) return;
+  if (points.length < 2) return;
+
+  const pts = buildMedState(points);
+  const segs = medSegments(pts, "大塚美特朗");
+  if (segs.length === 0) return;
+
+  const barTop = y1 + 30;      // 黃色條位置（再往下點）
+  const barH = 22;
+  const radius = barH / 2;
+
+  // 先畫黃色條
+  ctx.save();
+  ctx.fillStyle = "#f2c200";
+  ctx.strokeStyle = "rgba(0,0,0,0.7)";
+  ctx.lineWidth = 1;
+
+  for (const [a, b] of segs) {
+    const xStart = xIndexToX(a);
+    const xEnd = (b < pts.length - 1) ? xIndexToX(b + 1) : xIndexToX(b);
+    const w = Math.max(12, xEnd - xStart);
+
+    roundRectPath(xStart, barTop, w, barH, radius);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 再畫文字（保證在黃色條下面）
+  const labelY = barTop + barH + 16;
+  ctx.font = "12px system-ui";
+  ctx.fillStyle = "#111";
+  ctx.fillText("大塚美特朗", x0, labelY);
+}
+
+    // ===== end Medication timeline =====
+
+    // ===== Combo: IOP + RNFL (dual axes, 2 lines) =====
+    if (type === "iop_rnfl") {
+      const which = (eye === "os") ? "os" : "od"; // combo 模式只允許單眼
+      const iopKey = which === "od" ? "iopOD" : "iopOS";
+      const rnflKey = which === "od" ? "rnflOD" : "rnflOS";
+
+      const iopVals = points.map(p => p[iopKey]).filter(v => typeof v === "number");
+      const rnflVals = points.map(p => p[rnflKey]).filter(v => typeof v === "number");
+
+      if (iopVals.length === 0 && rnflVals.length === 0) {
+        ctx.font = "18px system-ui";
+        ctx.fillText("尚無可畫的數據", 24, 60);
+        return;
+      }
+
+      function expand(minY, maxY){
+        const span = (maxY - minY) || 1;
+        return [minY - 0.1*span, maxY + 0.1*span];
+      }
+      const [iopMin, iopMax] = iopVals.length ? expand(Math.min(...iopVals), Math.max(...iopVals)) : [0,1];
+      const [rnflMin, rnflMax] = rnflVals.length ? expand(Math.min(...rnflVals), Math.max(...rnflVals)) : [0,1];
+
+      // axes box (left+bottom+right)
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0, y1);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x1, y0);
+      ctx.stroke();
+
+      // grid + tick labels (left=IOP, right=RNFL)
+      ctx.font = "12px system-ui";
+      const ticks = 5;
+      for (let i=0;i<=ticks;i++){
+        const t = i/ticks;
+        const y = y1 - t*(y1-y0);
+
+        ctx.strokeStyle = "#e6e6e6";
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(x1, y);
+        ctx.stroke();
+
+        const vL = iopMin + t*(iopMax - iopMin);
+        ctx.fillStyle = "#111";
+        ctx.fillText(vL.toFixed(1), 8, y+4);
+
+        const vR = rnflMin + t*(rnflMax - rnflMin);
+        ctx.fillText(vR.toFixed(0), x1 + 10, y+4);
+      }
+
+      // x labels
+      const show = Math.min(5, n);
+      for (let i=0;i<show;i++){
+        const idx = Math.round(i*(n-1)/(show-1 || 1));
+        const x = xIndexToX(idx);
+        const lab = points[idx].x;
+        ctx.fillStyle="#111";
+        ctx.fillText(lab.slice(2), x-18, y1+22);
+      }
+
+      // title + axis hint (left top)
+      ctx.font = "16px system-ui";
+      ctx.fillStyle = "#111";
+      ctx.fillText(`眼壓 + RNFL（${which.toUpperCase()}）`, x0, 16);
+
+      ctx.font = "12px system-ui";
+      ctx.fillStyle = "#111";
+      ctx.fillText("左軸=IOP / 右軸=RNFL", x0, y0 + 14);
+
+      // target pressure line uses IOP axis
+      const tVal = Number($targetIOP.value);
+      if (Number.isFinite(tVal)) {
+        const y = yMap(tVal, iopMin, iopMax);
+        if (y >= y0 && y <= y1) {
+          ctx.save();
+          ctx.strokeStyle = "red";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([8,5]);
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x1, y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = "12px system-ui";
+          ctx.fillStyle = "red";
+          ctx.fillText(`Target ${tVal} mmHg`, x0 + 6, y - 6);
+          ctx.restore();
+        }
+      }
+
+      // medication pill bar under chart
+      drawMedBar();
+
+      // IOP line (solid) + filled points
+      ctx.save();
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      let started = false;
+      points.forEach((p, idx) => {
+        const v = p[iopKey];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, iopMin, iopMax);
+        if (!started) { ctx.moveTo(x,y); started = true; } else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#111";
+      points.forEach((p, idx)=>{
+        const v = p[iopKey];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, iopMin, iopMax);
+        ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+      });
+      ctx.restore();
+
+      // RNFL line (dashed) + hollow points
+      ctx.save();
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      started = false;
+      points.forEach((p, idx) => {
+        const v = p[rnflKey];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, rnflMin, rnflMax);
+        if (!started) { ctx.moveTo(x,y); started = true; } else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+
+      // hollow points
+      ctx.setLineDash([]);
+      points.forEach((p, idx)=>{
+        const v = p[rnflKey];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, rnflMin, rnflMax);
+        ctx.beginPath();
+        ctx.arc(x,y,3.5,0,Math.PI*2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // legend (IOP solid / RNFL dashed)
+      ctx.font="12px system-ui";
+      ctx.fillStyle="#111";
+
+      // IOP legend
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x1-190, y0+10);
+      ctx.lineTo(x1-160, y0+10);
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillText("IOP", x1-155, y0+14);
+
+      // RNFL legend
+      ctx.save();
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      ctx.moveTo(x1-120, y0+10);
+      ctx.lineTo(x1-90, y0+10);
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillText("RNFL", x1-85, y0+14);
+
+      return;
+    }
+    // ===== End combo =====
+
+    // ----- single chart modes (IOP / RNFL / MD) -----
+    const series = [];
+    if (eye === "both" || eye === "od") series.push({name:"OD", key: keyFor(type, "od")});
+    if (eye === "both" || eye === "os") series.push({name:"OS", key: keyFor(type, "os")});
+
+    const values = [];
+    for (const s of series) {
+      for (const p of points) {
+        const v = p[s.key];
+        if (typeof v === "number") values.push(v);
+      }
+    }
+    if (values.length === 0) {
+      ctx.font = "18px system-ui";
+      ctx.fillText("尚無可畫的數據", 24, 60);
+      return;
+    }
+
+    const minY = Math.min(...values);
+    const maxY = Math.max(...values);
+    const span = (maxY - minY) || 1;
+    const yMin = minY - 0.1*span;
+    const yMax = maxY + 0.1*span;
+
+    // axes (left+bottom)
+    ctx.strokeStyle = "#111";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0, y1);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    // y ticks + grid
+    ctx.font = "12px system-ui";
+    const ticks = 5;
+    for (let i=0;i<=ticks;i++){
+      const t = i/ticks;
+      const y = y1 - t*(y1-y0);
+      const v = yMin + t*(yMax-yMin);
+
+      ctx.strokeStyle = "#e6e6e6";
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+
+      ctx.fillStyle = "#111";
+      ctx.fillText(v.toFixed(1), 8, y+4);
+    }
+
+    // x labels
+    const show = Math.min(5, n);
+    for (let i=0;i<show;i++){
+      const idx = Math.round(i*(n-1)/(show-1 || 1));
+      const x = xIndexToX(idx);
+      const lab = points[idx].x;
+      ctx.fillStyle="#111";
+      ctx.fillText(lab.slice(2), x-18, y1+22);
+    }
+
+    // title
+    ctx.font = "16px system-ui";
+    ctx.fillStyle = "#111";
+    const title =
+      type === "iop" ? "眼壓（mmHg）" :
+      type === "rnfl" ? "RNFL（μm）" :
+      "MD（dB）";
+    ctx.fillText(title, x0, 16);
+
+    // target lines
+    if (type === "iop") {
+      const tVal = Number($targetIOP.value);
+      if (Number.isFinite(tVal)) drawHLine(tVal, [8,5], "red", `Target ${tVal} mmHg`, yMin, yMax);
+    }
+    if (type === "md") {
+      drawHLine(-3, [6,4], "#111", "MD -3（normal > -3）", yMin, yMax);
+      drawHLine(-6, [2,4], "#111", "MD -6（early: -6 ~ -3）", yMin, yMax);
+    }
+
+    // medication bar under chart (IOP/RNFL)
+    drawMedBar();
+
+    // draw series (OS dashed)
+    series.forEach((s, si) => {
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.setLineDash(si===1 ? [6,4] : []);
+      ctx.beginPath();
+
+      let started = false;
+      points.forEach((p, idx) => {
+        const v = p[s.key];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, yMin, yMax);
+        if (!started) { ctx.moveTo(x,y); started = true; }
+        else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+
+      // points
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#111";
+      points.forEach((p, idx)=>{
+        const v = p[s.key];
+        if (typeof v !== "number") return;
+        const x = xIndexToX(idx);
+        const y = yMap(v, yMin, yMax);
+        ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+      });
+
+      // legend
+      ctx.save();
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.setLineDash(si===1 ? [6,4] : []);
+      ctx.beginPath();
+      ctx.moveTo(x1-140 + si*70, y0+10);
+      ctx.lineTo(x1-110 + si*70, y0+10);
+      ctx.stroke();
+      ctx.restore();
+      ctx.font="12px system-ui";
+      ctx.fillStyle="#111";
+      ctx.fillText(s.name, x1-105 + si*70, y0+14);
+    });
+
+    ctx.setLineDash([]);
+  }
+
+  $chartType.onchange = () => { enforceEyeModeForCombo(); draw(); };
+  $eyeMode.onchange = draw;
+  $targetIOP.oninput = draw;
+
+  renderList();
+  draw();
+</script>
+</body>
+</html>
